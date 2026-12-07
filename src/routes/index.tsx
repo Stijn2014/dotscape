@@ -22,6 +22,7 @@ const PALETTES: Record<string, RGB[]> = {
   "Lo-Fi Midnight": [[60, 50, 170], [255, 150, 190], [180, 150, 240], [90, 80, 200]],
   "Forest Moss": [[6, 44, 30], [16, 185, 129], [110, 231, 183], [163, 230, 53]],
   "Warm Ember": [[160, 20, 20], [230, 70, 20], [255, 180, 50], [120, 10, 30]],
+  "Christmas Eve": [[12, 60, 40], [170, 26, 40], [240, 200, 120], [235, 245, 250]],
 };
 const PATTERNS = ["Smooth Wave", "Organic Noise", "Gentle Pulse", "Floating Blobs"] as const;
 type Pattern = (typeof PATTERNS)[number];
