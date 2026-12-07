@@ -20,9 +20,10 @@ const PALETTES: Record<string, RGB[]> = {
   "Sunset Lava": [[255, 140, 40], [255, 95, 90], [220, 40, 140], [255, 190, 80]],
   Aurora: [[0, 120, 130], [110, 60, 200], [20, 200, 120], [40, 160, 200]],
   "Lo-Fi Midnight": [[60, 50, 170], [255, 150, 190], [180, 150, 240], [90, 80, 200]],
+  "Forest Moss": [[6, 44, 30], [16, 185, 129], [110, 231, 183], [163, 230, 53]],
   "Warm Ember": [[160, 20, 20], [230, 70, 20], [255, 180, 50], [120, 10, 30]],
 };
-const PATTERNS = ["Smooth Wave", "Organic Noise", "Gentle Pulse"] as const;
+const PATTERNS = ["Smooth Wave", "Organic Noise", "Gentle Pulse", "Floating Blobs"] as const;
 type Pattern = (typeof PATTERNS)[number];
 
 // simple value noise
@@ -87,6 +88,18 @@ function Index() {
           br = 0.55 + 0.45 * Math.sin(u * 6 - v * 4 + t * 4);
         } else if (pat === "Organic Noise") {
           hue = noise3(u * 3, v * 3, t) * 1.6; br = 0.3 + 0.8 * noise3(u * 5 + 40, v * 5, t * 1.5);
+        } else if (pat === "Floating Blobs") {
+          let f = 0, hs = 0;
+          for (let b = 0; b < 6; b++) {
+            const bx = 0.5 + 0.45 * Math.sin(t * (0.6 + b * 0.13) + b * 2.1) + 0.15 * (noise3(b * 7, t * 0.5, 1) - 0.5);
+            const by = 0.5 + 0.45 * Math.cos(t * (0.5 + b * 0.17) + b * 1.3) + 0.15 * (noise3(b * 7, t * 0.5, 9) - 0.5);
+            const rad = 0.08 + 0.07 * (0.5 + 0.5 * Math.sin(t * (0.9 + b * 0.2) + b));
+            const dx = u - bx, dy = (v - by) * rows / cols;
+            const w = (rad * rad) / (dx * dx + dy * dy + 1e-4);
+            f += w; hs += w * (b / 6 + t * 0.1);
+          }
+          hue = hs / f + noise3(u * 2, v * 2, t * 0.7) * 0.3;
+          br = Math.min(1, Math.max(0, (f - 0.6) * 0.9));
         } else {
           const d = Math.hypot(u - 0.5, (v - 0.5) * rows / cols);
           hue = d * 1.5 - t * 0.8; br = 0.5 + 0.5 * Math.sin(d * 14 - t * 8);
