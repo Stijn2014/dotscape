@@ -1,23 +1,143 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Lumen Grid — Ambient LED Matrix" },
+      { name: "description", content: "A full-screen ambient LED matrix of glowing dots with slow, hypnotic color flows." },
+      { property: "og:title", content: "Lumen Grid — Ambient LED Matrix" },
+      { property: "og:description", content: "Glowing LED dots drifting through dreamy color palettes." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+type RGB = [number, number, number];
+const PALETTES: Record<string, RGB[]> = {
+  "Sunset Lava": [[255, 140, 40], [255, 95, 90], [220, 40, 140], [255, 190, 80]],
+  Aurora: [[0, 120, 130], [110, 60, 200], [20, 200, 120], [40, 160, 200]],
+  "Lo-Fi Midnight": [[60, 50, 170], [255, 150, 190], [180, 150, 240], [90, 80, 200]],
+  "Warm Ember": [[160, 20, 20], [230, 70, 20], [255, 180, 50], [120, 10, 30]],
+};
+const PATTERNS = ["Smooth Wave", "Organic Noise", "Gentle Pulse"] as const;
+type Pattern = (typeof PATTERNS)[number];
+
+// simple value noise
+const perm = new Uint8Array(512);
+{ let s = 1337; const p = Array.from({ length: 256 }, (_, i) => i);
+  for (let i = 255; i > 0; i--) { s = (s * 16807) % 2147483647; const j = s % (i + 1); [p[i], p[j]] = [p[j]!, p[i]!]; }
+  for (let i = 0; i < 512; i++) perm[i] = p[i & 255]!; }
+const fade = (t: number) => t * t * (3 - 2 * t);
+function noise3(x: number, y: number, z: number) {
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z);
+  const fx = fade(x - X), fy = fade(y - Y), fz = fade(z - Z);
+  const h = (a: number, b: number, c: number) => perm[(perm[(perm[(a & 255)]! + (b & 255)) & 511]! + (c & 255)) & 511]! / 255;
+  const l = (a: number, b: number, t: number) => a + (b - a) * t;
+  return l(
+    l(l(h(X, Y, Z), h(X + 1, Y, Z), fx), l(h(X, Y + 1, Z), h(X + 1, Y + 1, Z), fx), fy),
+    l(l(h(X, Y, Z + 1), h(X + 1, Y, Z + 1), fx), l(h(X, Y + 1, Z + 1), h(X + 1, Y + 1, Z + 1), fx), fy), fz);
+}
+function samplePalette(p: RGB[], t: number): RGB {
+  t = ((t % 1) + 1) % 1; const n = p.length; const f = t * n; const i = Math.floor(f); const k = fade(f - i);
+  const a = p[i % n]!, b = p[(i + 1) % n]!;
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+
 function Index() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [palette, setPalette] = useState("Aurora");
+  const [pattern, setPattern] = useState<Pattern>("Organic Noise");
+  const [speed, setSpeed] = useState(1);
+  const [visible, setVisible] = useState(false);
+  const cfg = useRef({ palette, pattern, speed });
+  cfg.current = { palette, pattern, speed };
+
+  useEffect(() => {
+    const c = canvasRef.current!; const ctx = c.getContext("2d")!;
+    let raf = 0, t = 0, last = performance.now();
+    let cols = 0, rows = 0, cell = 0, ox = 0, oy = 0;
+    let sprite: HTMLCanvasElement;
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth, h = window.innerHeight;
+      c.width = w * dpr; c.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const target = Math.max(18, Math.min(w, h) / 32);
+      cols = Math.max(1, Math.round(w / target)); cell = w / cols; rows = Math.ceil(h / cell);
+      ox = 0; oy = (h - rows * cell) / 2;
+      // white glow sprite, tinted per-dot via globalCompositeOperation trick avoided: draw glow with radial per color bucket
+      sprite = document.createElement("canvas"); const s = 64; sprite.width = sprite.height = s;
+      const g = sprite.getContext("2d")!; const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      gr.addColorStop(0, "rgba(255,255,255,0.55)"); gr.addColorStop(0.35, "rgba(255,255,255,0.18)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    };
+    resize(); window.addEventListener("resize", resize);
+    const frame = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000); last = now; t += dt * cfg.current.speed * 0.15;
+      const pal = PALETTES[cfg.current.palette]!; const pat = cfg.current.pattern;
+      ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = "#050505";
+      ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+      const r = cell * 0.32;
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        const u = x / cols, v = y / rows; let hue: number, br: number;
+        if (pat === "Smooth Wave") {
+          hue = 0.5 + 0.5 * Math.sin(u * 4 + t * 3 + Math.sin(v * 3 + t * 2));
+          br = 0.55 + 0.45 * Math.sin(u * 6 - v * 4 + t * 4);
+        } else if (pat === "Organic Noise") {
+          hue = noise3(u * 3, v * 3, t) * 1.6; br = 0.3 + 0.8 * noise3(u * 5 + 40, v * 5, t * 1.5);
+        } else {
+          const d = Math.hypot(u - 0.5, (v - 0.5) * rows / cols);
+          hue = d * 1.5 - t * 0.8; br = 0.5 + 0.5 * Math.sin(d * 14 - t * 8);
+        }
+        br = Math.max(0.08, Math.min(1, br));
+        const [R, G, B] = samplePalette(pal, hue);
+        const cx = ox + (x + 0.5) * cell, cy = oy + (y + 0.5) * cell;
+        ctx.globalCompositeOperation = "source-over";
+        ctx.fillStyle = `rgb(${R * br * 0.9 + 8},${G * br * 0.9 + 8},${B * br * 0.9 + 8})`;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = br * 0.6; ctx.fillStyle = `rgb(${R | 0},${G | 0},${B | 0})`;
+        ctx.beginPath(); ctx.arc(cx, cy, r * 1.6, 0, Math.PI * 2); ctx.globalAlpha = br * 0.12; ctx.fill();
+        ctx.globalAlpha = br * 0.5; ctx.drawImage(sprite, cx - cell * 0.6, cy - cell * 0.6, cell * 1.2, cell * 1.2);
+        ctx.globalAlpha = 1;
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
+  }, []);
+
+  useEffect(() => {
+    let id: ReturnType<typeof setTimeout>;
+    const show = () => { setVisible(true); clearTimeout(id); id = setTimeout(() => setVisible(false), 2500); };
+    window.addEventListener("mousemove", show); window.addEventListener("touchstart", show);
+    return () => { clearTimeout(id); window.removeEventListener("mousemove", show); window.removeEventListener("touchstart", show); };
+  }, []);
+
+  const toggleFs = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  const sel = "bg-transparent text-sm text-foreground/90 outline-none cursor-pointer [&>option]:bg-background";
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <main className={`fixed inset-0 bg-matrix ${visible ? "" : "cursor-none"}`}>
+      <canvas ref={canvasRef} className="block h-full w-full" />
+      <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-4 rounded-full border border-foreground/10 bg-background/40 px-5 py-2.5 backdrop-blur-xl transition-all duration-500 ${visible ? "opacity-100 translate-y-0" : "pointer-events-none opacity-0 translate-y-4"}`}
+        onMouseMove={(e) => e.stopPropagation()}>
+        <select aria-label="Palette" className={sel} value={palette} onChange={(e) => setPalette(e.target.value)}>
+          {Object.keys(PALETTES).map((p) => <option key={p}>{p}</option>)}
+        </select>
+        <span className="h-4 w-px bg-foreground/15" />
+        <select aria-label="Pattern" className={sel} value={pattern} onChange={(e) => setPattern(e.target.value as Pattern)}>
+          {PATTERNS.map((p) => <option key={p}>{p}</option>)}
+        </select>
+        <span className="h-4 w-px bg-foreground/15" />
+        <input aria-label="Speed" type="range" min={0.1} max={3} step={0.05} value={speed} onChange={(e) => setSpeed(+e.target.value)} className="w-24 accent-foreground" />
+        <span className="h-4 w-px bg-foreground/15" />
+        <button aria-label="Fullscreen" onClick={toggleFs} className="text-foreground/80 hover:text-foreground">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+        </button>
+      </div>
+    </main>
   );
 }
