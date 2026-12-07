@@ -24,7 +24,7 @@ const PALETTES: Record<string, RGB[]> = {
   "Warm Ember": [[160, 20, 20], [230, 70, 20], [255, 180, 50], [120, 10, 30]],
   "Christmas Eve": [[12, 60, 40], [170, 26, 40], [240, 200, 120], [235, 245, 250]],
 };
-const PATTERNS = ["Smooth Wave", "Organic Noise", "Gentle Pulse", "Floating Blobs"] as const;
+const PATTERNS = ["Smooth Wave", "Organic Noise", "Gentle Pulse", "Floating Blobs", "Christmas Tree"] as const;
 type Pattern = (typeof PATTERNS)[number];
 
 // simple value noise
@@ -48,10 +48,40 @@ function samplePalette(p: RGB[], t: number): RGB {
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 }
 
+const ORN: RGB[] = [[230, 30, 45], [255, 190, 60], [240, 245, 255], [60, 140, 255], [255, 90, 160]];
+const hash = (x: number, y: number) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
+function treeDot(x: number, y: number, cols: number, rows: number, t: number): [RGB, number] {
+  const top = Math.round(rows * 0.2), bottom = Math.round(rows * 0.8);
+  const mid = cols / 2, dx = x + 0.5 - mid, H = bottom - top;
+  const maxHalf = Math.min(cols * 0.32, H * 0.45);
+  // star
+  const sy = top - 1.5, sd = Math.hypot(dx, y - sy);
+  const ray = Math.abs(dx) < 0.6 || Math.abs(y - sy) < 0.6;
+  if (sd < 1.3 || (ray && sd < 2.6)) {
+    const pulse = 0.8 + 0.2 * Math.sin(t * 12);
+    return [sd < 0.8 ? [255, 240, 180] : [255, 195, 60], (sd < 1.3 ? 1 : 0.55) * pulse];
+  }
+  if (y >= top && y <= bottom) {
+    const ty = (y - top) / H;
+    const half = maxHalf * (0.12 + 0.88 * ty) * (0.72 + 0.28 * ((ty * 3) % 1));
+    if (Math.abs(dx) < half) {
+      const h = hash(x, y);
+      if (h < 0.17) {
+        const c = ORN[Math.floor(hash(y, x) * ORN.length)]!;
+        return [c, 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 25 + h * 80))];
+      }
+      return [[20, 120 + 50 * noise3(x * 0.3, y * 0.3, t), 55], 0.45 + 0.25 * noise3(x * 0.4, y * 0.4, t * 2)];
+    }
+  }
+  if (y > bottom && y <= bottom + 2 && Math.abs(dx) < Math.max(1, maxHalf * 0.12)) return [[120, 60, 25], 0.6];
+  if (y > bottom + 2) return [[200, 215, 240], 0.12 + 0.05 * noise3(x * 0.5, y * 0.5, t)];
+  return [[20, 30, 70], 0.08];
+}
+
 function Index() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [palette, setPalette] = useState("Aurora");
-  const [pattern, setPattern] = useState<Pattern>("Organic Noise");
+  const [pattern, setPattern] = useState<Pattern>("Christmas Tree");
   const [speed, setSpeed] = useState(1);
   const [visible, setVisible] = useState(false);
   const [snow, setSnow] = useState(true);
@@ -104,12 +134,16 @@ function Index() {
           }
           hue = hs / f + noise3(u * 2, v * 2, t * 0.7) * 0.3;
           br = Math.min(1, Math.max(0, (f - 0.6) * 0.9));
+        } else if (pat === "Christmas Tree") {
+          hue = 0; br = 0;
         } else {
           const d = Math.hypot(u - 0.5, (v - 0.5) * rows / cols);
           hue = d * 1.5 - t * 0.8; br = 0.5 + 0.5 * Math.sin(d * 14 - t * 8);
         }
-        br = Math.max(0.08, Math.min(1, br));
-        const [R, G, B] = samplePalette(pal, hue);
+        let col: RGB;
+        if (pat === "Christmas Tree") { const tr = treeDot(x, y, cols, rows, t); col = tr[0]; br = tr[1]; }
+        else { br = Math.max(0.08, Math.min(1, br)); col = samplePalette(pal, hue); }
+        const [R, G, B] = col;
         const cx = ox + (x + 0.5) * cell, cy = oy + (y + 0.5) * cell;
         ctx.globalCompositeOperation = "source-over";
         ctx.fillStyle = `rgb(${R * br * 0.9 + 8},${G * br * 0.9 + 8},${B * br * 0.9 + 8})`;
