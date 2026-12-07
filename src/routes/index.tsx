@@ -54,8 +54,9 @@ function Index() {
   const [pattern, setPattern] = useState<Pattern>("Organic Noise");
   const [speed, setSpeed] = useState(1);
   const [visible, setVisible] = useState(false);
-  const cfg = useRef({ palette, pattern, speed });
-  cfg.current = { palette, pattern, speed };
+  const [snow, setSnow] = useState(true);
+  const cfg = useRef({ palette, pattern, speed, snow });
+  cfg.current = { palette, pattern, speed, snow };
 
   useEffect(() => {
     const c = canvasRef.current!; const ctx = c.getContext("2d")!;
@@ -76,6 +77,8 @@ function Index() {
       g.fillStyle = gr; g.fillRect(0, 0, s, s);
     };
     resize(); window.addEventListener("resize", resize);
+    const flakes = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), s: 0.02 + Math.random() * 0.04, ph: Math.random() * 6.28, a: 0.35 + Math.random() * 0.5 }));
+    let snowAmt = 1;
     const frame = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000); last = now; t += dt * cfg.current.speed * 0.15;
       const pal = PALETTES[cfg.current.palette]!; const pat = cfg.current.pattern;
@@ -117,6 +120,21 @@ function Index() {
         ctx.globalAlpha = br * 0.5; ctx.drawImage(sprite, cx - cell * 0.6, cy - cell * 0.6, cell * 1.2, cell * 1.2);
         ctx.globalAlpha = 1;
       }
+      snowAmt += ((cfg.current.snow ? 1 : 0) - snowAmt) * Math.min(1, dt * 2);
+      if (snowAmt > 0.01) {
+        const W = window.innerWidth, H = window.innerHeight, sp = cfg.current.speed;
+        ctx.globalCompositeOperation = "lighter";
+        for (const f of flakes) {
+          f.y += f.s * dt * sp; f.ph += dt * 0.6 * sp;
+          if (f.y > 1.05) { f.y = -0.05; f.x = Math.random(); }
+          const px = ((f.x + 0.03 * Math.sin(f.ph)) % 1 + 1) % 1 * W, py = f.y * H;
+          const a = f.a * snowAmt;
+          ctx.globalAlpha = a * 0.25; ctx.drawImage(sprite, px - cell * 0.9, py - cell * 0.9, cell * 1.8, cell * 1.8);
+          ctx.globalAlpha = a; ctx.fillStyle = "rgb(225,235,255)";
+          ctx.beginPath(); ctx.arc(px, py, cell * 0.14, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+      }
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -147,6 +165,10 @@ function Index() {
         </select>
         <span className="h-4 w-px bg-foreground/15" />
         <input aria-label="Speed" type="range" min={0.1} max={3} step={0.05} value={speed} onChange={(e) => setSpeed(+e.target.value)} className="w-24 accent-foreground" />
+        <span className="h-4 w-px bg-foreground/15" />
+        <button aria-label="Toggle snow" aria-pressed={snow} onClick={() => setSnow(!snow)} className={snow ? "text-foreground" : "text-foreground/40 hover:text-foreground/80"}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 2v20M4.9 7l14.2 10M4.9 17L19.1 7M9 4l3 2 3-2M9 20l3-2 3 2" /></svg>
+        </button>
         <span className="h-4 w-px bg-foreground/15" />
         <button aria-label="Fullscreen" onClick={toggleFs} className="text-foreground/80 hover:text-foreground">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
