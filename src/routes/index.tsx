@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ornamentBrightness } from "@/lib/christmas-lights";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -69,7 +70,7 @@ function treeDot(x: number, y: number, cols: number, rows: number, t: number): [
       const h = hash(x, y);
       if (h < 0.17) {
         const c = ORN[Math.floor(hash(y, x) * ORN.length)]!;
-         return [c, 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(t * 9 + h * 80))];
+         return [c, ornamentBrightness(t, h)];
       }
       return [[20, 120 + 50 * noise3(x * 0.3, y * 0.3, t), 55], 0.45 + 0.25 * noise3(x * 0.4, y * 0.4, t * 2)];
     }

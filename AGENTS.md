@@ -28,3 +28,5 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Keep ornament brightness in a browser-safe pure helper so flicker timing can be regression-tested independently of canvas rendering.
