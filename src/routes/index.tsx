@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -58,7 +59,7 @@ function treeDot(x: number, y: number, cols: number, rows: number, t: number): [
   const sy = top - 1.5, sd = Math.hypot(dx, y - sy);
   const ray = Math.abs(dx) < 0.6 || Math.abs(y - sy) < 0.6;
   if (sd < 1.3 || (ray && sd < 2.6)) {
-    const pulse = 0.8 + 0.2 * Math.sin(t * 12);
+     const pulse = 0.88 + 0.12 * Math.sin(t * 5);
     return [sd < 0.8 ? [255, 240, 180] : [255, 195, 60], (sd < 1.3 ? 1 : 0.55) * pulse];
   }
   if (y >= top && y <= bottom) {
@@ -68,7 +69,7 @@ function treeDot(x: number, y: number, cols: number, rows: number, t: number): [
       const h = hash(x, y);
       if (h < 0.17) {
         const c = ORN[Math.floor(hash(y, x) * ORN.length)]!;
-        return [c, 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 25 + h * 80))];
+         return [c, 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(t * 9 + h * 80))];
       }
       return [[20, 120 + 50 * noise3(x * 0.3, y * 0.3, t), 55], 0.45 + 0.25 * noise3(x * 0.4, y * 0.4, t * 2)];
     }
@@ -80,7 +81,7 @@ function treeDot(x: number, y: number, cols: number, rows: number, t: number): [
 
 function Index() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [palette, setPalette] = useState("Aurora");
+   const [palette, setPalette] = useState("Christmas Eve");
   const [pattern, setPattern] = useState<Pattern>("Christmas Tree");
   const [speed, setSpeed] = useState(1);
   const [visible, setVisible] = useState(false);
@@ -89,7 +90,10 @@ function Index() {
   cfg.current = { palette, pattern, speed, snow };
 
   useEffect(() => {
-    const c = canvasRef.current!; const ctx = c.getContext("2d")!;
+     const c = canvasRef.current;
+     if (!c) return;
+     const ctx = c.getContext("2d");
+     if (!ctx) return;
     let raf = 0, t = 0, last = performance.now();
     let cols = 0, rows = 0, cell = 0, ox = 0, oy = 0;
     let sprite: HTMLCanvasElement;
@@ -177,9 +181,10 @@ function Index() {
 
   useEffect(() => {
     let id: ReturnType<typeof setTimeout>;
-    const show = () => { setVisible(true); clearTimeout(id); id = setTimeout(() => setVisible(false), 2500); };
+     const show = () => { setVisible(true); clearTimeout(id); id = setTimeout(() => setVisible(false), 2500); };
     window.addEventListener("mousemove", show); window.addEventListener("touchstart", show);
-    return () => { clearTimeout(id); window.removeEventListener("mousemove", show); window.removeEventListener("touchstart", show); };
+     window.addEventListener("keydown", show);
+     return () => { clearTimeout(id); window.removeEventListener("mousemove", show); window.removeEventListener("touchstart", show); window.removeEventListener("keydown", show); };
   }, []);
 
   const toggleFs = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
@@ -188,8 +193,7 @@ function Index() {
   return (
     <main className={`fixed inset-0 bg-matrix ${visible ? "" : "cursor-none"}`}>
       <canvas ref={canvasRef} className="block h-full w-full" />
-      <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-4 rounded-full border border-foreground/10 bg-background/40 px-5 py-2.5 backdrop-blur-xl transition-all duration-500 ${visible ? "opacity-100 translate-y-0" : "pointer-events-none opacity-0 translate-y-4"}`}
-        onMouseMove={(e) => e.stopPropagation()}>
+       <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 flex w-max max-w-[calc(100%-2rem)] flex-wrap justify-center items-center gap-3 rounded-3xl sm:rounded-full border border-foreground/10 bg-background/40 px-4 py-2.5 backdrop-blur-xl transition-all duration-500 motion-reduce:transition-none ${visible ? "opacity-100 translate-y-0" : "pointer-events-none opacity-0 translate-y-4"}`}>
         <select aria-label="Palette" className={sel} value={palette} onChange={(e) => setPalette(e.target.value)}>
           {Object.keys(PALETTES).map((p) => <option key={p}>{p}</option>)}
         </select>
@@ -200,13 +204,13 @@ function Index() {
         <span className="h-4 w-px bg-foreground/15" />
         <input aria-label="Speed" type="range" min={0.1} max={3} step={0.05} value={speed} onChange={(e) => setSpeed(+e.target.value)} className="w-24 accent-foreground" />
         <span className="h-4 w-px bg-foreground/15" />
-        <button aria-label="Toggle snow" aria-pressed={snow} onClick={() => setSnow(!snow)} className={snow ? "text-foreground" : "text-foreground/40 hover:text-foreground/80"}>
+         <Button variant="ghost" size="icon" title="Toggle snow" aria-label="Toggle snow" aria-pressed={snow} onClick={() => setSnow(!snow)} className={`h-7 w-7 hover:bg-foreground/10 ${snow ? "text-foreground" : "text-foreground/40 hover:text-foreground/80"}`}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 2v20M4.9 7l14.2 10M4.9 17L19.1 7M9 4l3 2 3-2M9 20l3-2 3 2" /></svg>
-        </button>
+         </Button>
         <span className="h-4 w-px bg-foreground/15" />
-        <button aria-label="Fullscreen" onClick={toggleFs} className="text-foreground/80 hover:text-foreground">
+         <Button variant="ghost" size="icon" title="Fullscreen" aria-label="Fullscreen" onClick={toggleFs} className="h-7 w-7 text-foreground/80 hover:bg-foreground/10 hover:text-foreground">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
-        </button>
+         </Button>
       </div>
     </main>
   );
