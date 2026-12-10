@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ornamentBrightness } from "@/lib/christmas-lights";
+import { blendDot, transitionProgress, TRANSITION_SECONDS, type DotAppearance } from "@/lib/matrix-transition";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -97,6 +98,10 @@ function Index() {
      if (!ctx) return;
     let raf = 0, t = 0, last = performance.now();
     let cols = 0, rows = 0, cell = 0, ox = 0, oy = 0;
+    let displayed: DotAppearance[] = [], transitionFrom: DotAppearance[] = [];
+    let selection = { palette: cfg.current.palette, pattern: cfg.current.pattern };
+    let transitionElapsed = TRANSITION_SECONDS;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let sprite: HTMLCanvasElement;
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -105,6 +110,8 @@ function Index() {
       const target = Math.max(18, Math.min(w, h) / 32);
       cols = Math.max(1, Math.round(w / target)); cell = w / cols; rows = Math.ceil(h / cell);
       ox = 0; oy = (h - rows * cell) / 2;
+      displayed = []; transitionFrom = [];
+      transitionElapsed = TRANSITION_SECONDS;
       // white glow sprite, tinted per-dot via globalCompositeOperation trick avoided: draw glow with radial per color bucket
       sprite = document.createElement("canvas"); const s = 64; sprite.width = sprite.height = s;
       const g = sprite.getContext("2d")!; const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
@@ -116,6 +123,13 @@ function Index() {
     let snowAmt = 1;
     const frame = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000); last = now; t += dt * cfg.current.speed * 0.15;
+      if (selection.palette !== cfg.current.palette || selection.pattern !== cfg.current.pattern) {
+        selection = { palette: cfg.current.palette, pattern: cfg.current.pattern };
+        transitionFrom = displayed.slice();
+        transitionElapsed = 0;
+      }
+      const progress = reducedMotion.matches ? 1 : transitionProgress(transitionElapsed);
+      transitionElapsed += dt;
       const pal = PALETTES[cfg.current.palette]!; const pat = cfg.current.pattern;
       ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = "#050505";
       ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
@@ -148,6 +162,12 @@ function Index() {
         let col: RGB;
         if (pat === "Christmas Tree") { const tr = treeDot(x, y, cols, rows, t); col = tr[0]; br = tr[1]; }
         else { br = Math.max(0.08, Math.min(1, br)); col = samplePalette(pal, hue); }
+        const index = y * cols + x;
+        const target: DotAppearance = [col[0], col[1], col[2], br];
+        const from = transitionFrom[index];
+        const appearance = from && progress < 1 ? blendDot(from, target, progress) : target;
+        displayed[index] = appearance;
+        col = [appearance[0], appearance[1], appearance[2]]; br = appearance[3];
         const [R, G, B] = col;
         const cx = ox + (x + 0.5) * cell, cy = oy + (y + 0.5) * cell;
         ctx.globalCompositeOperation = "source-over";

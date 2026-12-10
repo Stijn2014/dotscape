@@ -30,3 +30,4 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - Keep ornament brightness in a browser-safe pure helper so flicker timing can be regression-tested independently of canvas rendering.
+- Keep selection-transition easing and dot blending in a browser-safe pure helper; snapshot the displayed dots on each selection so interrupted transitions stay continuous.
