@@ -249,17 +249,17 @@ function Index() {
     <main className={`fixed inset-0 bg-matrix ${visible ? "" : "cursor-none"}`}>
       <canvas ref={canvasRef} className="block h-full w-full" />
        <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 flex w-max max-w-[calc(100%-2rem)] flex-wrap justify-center items-center gap-3 rounded-3xl sm:rounded-full border border-foreground/10 bg-background/40 px-4 py-2.5 backdrop-blur-xl transition-all duration-500 motion-reduce:transition-none ${visible ? "opacity-100 translate-y-0" : "pointer-events-none opacity-0 translate-y-4"}`}>
-        <select aria-label="Palette" className={sel} value={palette} onChange={(e) => setPalette(e.target.value)}>
+        <select aria-label="Palette" className={sel} value={palette} onChange={(e) => { setPalette(e.target.value); setSelectedPreset(""); }}>
           {Object.keys(PALETTES).map((p) => <option key={p}>{p}</option>)}
         </select>
         <span className="h-4 w-px bg-foreground/15" />
-        <select aria-label="Pattern" className={sel} value={pattern} onChange={(e) => setPattern(e.target.value as Pattern)}>
+        <select aria-label="Pattern" className={sel} value={pattern} onChange={(e) => { setPattern(e.target.value as Pattern); setSelectedPreset(""); }}>
           {PATTERNS.map((p) => <option key={p}>{p}</option>)}
         </select>
         <span className="h-4 w-px bg-foreground/15" />
-        <input aria-label="Speed" type="range" min={0.1} max={3} step={0.05} value={speed} onChange={(e) => setSpeed(+e.target.value)} className="w-24 accent-foreground" />
+        <input aria-label="Speed" type="range" min={0.1} max={3} step={0.05} value={speed} onChange={(e) => { setSpeed(+e.target.value); setSelectedPreset(""); }} className="w-24 accent-foreground" />
         <span className="h-4 w-px bg-foreground/15" />
-         <Button variant="ghost" size="icon" title="Toggle snow" aria-label="Toggle snow" aria-pressed={snow} onClick={() => setSnow(!snow)} className={`h-7 w-7 hover:bg-foreground/10 ${snow ? "text-foreground" : "text-foreground/40 hover:text-foreground/80"}`}>
+         <Button variant="ghost" size="icon" title="Toggle snow" aria-label="Toggle snow" aria-pressed={snow} onClick={() => { setSnow(!snow); setSelectedPreset(""); }} className={`h-7 w-7 hover:bg-foreground/10 ${snow ? "text-foreground" : "text-foreground/40 hover:text-foreground/80"}`}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 2v20M4.9 7l14.2 10M4.9 17L19.1 7M9 4l3 2 3-2M9 20l3-2 3 2" /></svg>
          </Button>
         <span className="h-4 w-px bg-foreground/15" />
