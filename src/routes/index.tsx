@@ -96,6 +96,7 @@ function Index() {
   });
   const [presetName, setPresetName] = useState("");
   const [selectedPreset, setSelectedPreset] = useState("");
+  const [presetsOpen, setPresetsOpen] = useState(false);
   useEffect(() => {
     localStorage.setItem("dotscape-user-presets", JSON.stringify(presets));
   }, [presets]);
@@ -247,7 +248,7 @@ function Index() {
   return (
     <main className={`fixed inset-0 bg-matrix ${visible ? "" : "cursor-none"}`}>
       <canvas ref={canvasRef} className="block h-full w-full" />
-       <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 flex w-max max-w-[calc(100%-2rem)] flex-wrap justify-center items-center gap-3 rounded-3xl sm:rounded-full border border-foreground/10 bg-background/40 px-4 py-2.5 backdrop-blur-xl transition-all duration-500 motion-reduce:transition-none ${visible ? "opacity-100 translate-y-0" : "pointer-events-none opacity-0 translate-y-4"}`}>
+       <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 relative flex w-max max-w-[calc(100%-2rem)] flex-wrap justify-center items-center gap-3 rounded-3xl sm:rounded-full border border-foreground/10 bg-background/40 px-4 py-2.5 backdrop-blur-xl transition-all duration-500 motion-reduce:transition-none ${visible ? "opacity-100 translate-y-0" : "pointer-events-none opacity-0 translate-y-4"}`}>
         <select aria-label="Palette" className={sel} value={palette} onChange={(e) => setPalette(e.target.value)}>
           {Object.keys(PALETTES).map((p) => <option key={p}>{p}</option>)}
         </select>
@@ -262,13 +263,26 @@ function Index() {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 2v20M4.9 7l14.2 10M4.9 17L19.1 7M9 4l3 2 3-2M9 20l3-2 3 2" /></svg>
          </Button>
         <span className="h-4 w-px bg-foreground/15" />
-        <select aria-label="Saved presets" className={sel} value={selectedPreset} onChange={(e) => applyPreset(e.target.value)}>
-          <option value="">My presets ({presets.length})</option>
-          {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
-        </select>
-        <input aria-label="Preset name" value={presetName} onChange={(e) => setPresetName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") savePreset(); }} placeholder="Preset name..." maxLength={32} className="w-28 bg-transparent text-xs text-foreground placeholder:text-foreground/50 outline-none" />
-        <Button variant="ghost" size="sm" disabled={!presetName.trim()} onClick={savePreset} className="h-7 px-2 text-xs hover:bg-foreground/10">Save preset</Button>
-        <Button variant="ghost" size="sm" disabled={!selectedPreset} onClick={deleteSelectedPreset} className="h-7 px-2 text-xs text-red-300 hover:bg-red-500/10">Delete</Button>
+        <Button variant="ghost" size="sm" onClick={() => setPresetsOpen((open) => !open)} aria-expanded={presetsOpen} className="h-7 px-2 text-xs hover:bg-foreground/10">
+          Presets <span className="ml-1 text-foreground/50">{presets.length}</span>
+        </Button>
+        {presetsOpen && (
+          <div className="absolute bottom-full right-0 mb-3 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-2xl border border-foreground/15 bg-background/95 p-3 text-foreground shadow-2xl backdrop-blur-xl">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold">My presets</span>
+              <button type="button" onClick={() => setPresetsOpen(false)} className="text-xs text-foreground/50 hover:text-foreground" aria-label="Close presets">✕</button>
+            </div>
+            <select aria-label="Choose a preset" className="w-full rounded-lg border border-foreground/15 bg-background px-2 py-2 text-xs text-foreground" value={selectedPreset} onChange={(e) => applyPreset(e.target.value)}>
+              <option value="">Choose saved preset...</option>
+              {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
+            </select>
+            <div className="flex gap-2">
+              <input aria-label="Preset name" value={presetName} onChange={(e) => setPresetName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") savePreset(); }} placeholder="Name this setup..." maxLength={32} className="min-w-0 flex-1 rounded-lg border border-foreground/15 bg-transparent px-2 py-2 text-xs text-foreground placeholder:text-foreground/50 outline-none" />
+              <Button variant="ghost" size="sm" disabled={!presetName.trim()} onClick={savePreset} className="h-8 px-2 text-xs hover:bg-foreground/10">Save</Button>
+            </div>
+            <Button variant="ghost" size="sm" disabled={!selectedPreset} onClick={deleteSelectedPreset} className="h-7 justify-start px-2 text-xs text-red-300 hover:bg-red-500/10">Delete selected preset</Button>
+          </div>
+        )}
         <span className="h-4 w-px bg-foreground/15" />
          <Button variant="ghost" size="icon" title="Fullscreen" aria-label="Fullscreen" onClick={toggleFs} className="h-7 w-7 text-foreground/80 hover:bg-foreground/10 hover:text-foreground">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
