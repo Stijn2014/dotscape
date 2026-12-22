@@ -88,6 +88,39 @@ function Index() {
   const [speed, setSpeed] = useState(1);
   const [visible, setVisible] = useState(false);
   const [snow, setSnow] = useState(true);
+  type UserPreset = { id: string; name: string; palette: string; pattern: Pattern; speed: number; snow: boolean };
+  const [presets, setPresets] = useState<UserPreset[]>(() => {
+    if (typeof window === "undefined") return [];
+    try { return JSON.parse(localStorage.getItem("dotscape-user-presets") || "[]") as UserPreset[]; }
+    catch { return []; }
+  });
+  const [presetName, setPresetName] = useState("");
+  const [selectedPreset, setSelectedPreset] = useState("");
+  useEffect(() => {
+    localStorage.setItem("dotscape-user-presets", JSON.stringify(presets));
+  }, [presets]);
+  const savePreset = () => {
+    const name = presetName.trim();
+    if (!name) return;
+    const preset: UserPreset = { id: crypto.randomUUID(), name, palette, pattern, speed, snow };
+    setPresets((current) => [...current, preset]);
+    setSelectedPreset(preset.id);
+    setPresetName("");
+  };
+  const applyPreset = (id: string) => {
+    setSelectedPreset(id);
+    const preset = presets.find((item) => item.id === id);
+    if (!preset) return;
+    setPalette(preset.palette);
+    setPattern(preset.pattern);
+    setSpeed(preset.speed);
+    setSnow(preset.snow);
+  };
+  const deleteSelectedPreset = () => {
+    if (!selectedPreset) return;
+    setPresets((current) => current.filter((item) => item.id !== selectedPreset));
+    setSelectedPreset("");
+  };
   const cfg = useRef({ palette, pattern, speed, snow });
   cfg.current = { palette, pattern, speed, snow };
 
@@ -228,6 +261,14 @@ function Index() {
          <Button variant="ghost" size="icon" title="Toggle snow" aria-label="Toggle snow" aria-pressed={snow} onClick={() => setSnow(!snow)} className={`h-7 w-7 hover:bg-foreground/10 ${snow ? "text-foreground" : "text-foreground/40 hover:text-foreground/80"}`}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 2v20M4.9 7l14.2 10M4.9 17L19.1 7M9 4l3 2 3-2M9 20l3-2 3 2" /></svg>
          </Button>
+        <span className="h-4 w-px bg-foreground/15" />
+        <select aria-label="Saved presets" className={sel} value={selectedPreset} onChange={(e) => applyPreset(e.target.value)}>
+          <option value="">My presets ({presets.length})</option>
+          {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
+        </select>
+        <input aria-label="Preset name" value={presetName} onChange={(e) => setPresetName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") savePreset(); }} placeholder="Preset name..." maxLength={32} className="w-28 bg-transparent text-xs text-foreground placeholder:text-foreground/50 outline-none" />
+        <Button variant="ghost" size="sm" disabled={!presetName.trim()} onClick={savePreset} className="h-7 px-2 text-xs hover:bg-foreground/10">Save preset</Button>
+        <Button variant="ghost" size="sm" disabled={!selectedPreset} onClick={deleteSelectedPreset} className="h-7 px-2 text-xs text-red-300 hover:bg-red-500/10">Delete</Button>
         <span className="h-4 w-px bg-foreground/15" />
          <Button variant="ghost" size="icon" title="Fullscreen" aria-label="Fullscreen" onClick={toggleFs} className="h-7 w-7 text-foreground/80 hover:bg-foreground/10 hover:text-foreground">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
